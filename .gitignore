@@ -10,3 +10,5 @@ target/
 .metals/
 .idea/
 hs_err_pid*.log
+# Generated dataset
+data/air_quality_readings.jsonl
