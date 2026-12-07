@@ -9,7 +9,6 @@ import org.apache.spark.util.SizeEstimator
 
 object BloomFilterEvaluation {
 
-  // Load reading IDs from the JSONL dataset
   def loadReadingIds(path: String): Vector[String] = {
 
     val source = Source.fromFile(path, "UTF-8")
@@ -35,7 +34,6 @@ object BloomFilterEvaluation {
     }
   }
 
-  // Generate reproducible synthetic reading IDs
   def generateReadingIds(
                           total: Int,
                           duplicateCount: Int
@@ -63,12 +61,10 @@ object BloomFilterEvaluation {
     random.shuffle(uniqueIds ++ duplicates)
   }
 
-  // Measure median execution time in milliseconds
   def measureTime(
                    operation: => Unit
                  ): Double = {
 
-    // JVM warm-up
     (1 to 3).foreach { _ =>
       operation
     }
@@ -105,7 +101,6 @@ object BloomFilterEvaluation {
     var fp = 0
     var fn = 0
 
-    // Compare predictions against exact detection
     ids.foreach { id =>
 
       val bloomResult = bloom.checkAndAdd(id)
@@ -131,11 +126,9 @@ object BloomFilterEvaluation {
     val theoreticalFpr =
       bloom.estimatedFalsePositiveRate(exact.size)
 
-    // Estimate full detector memory usage
     val bloomMemory = SizeEstimator.estimate(bloom)
     val exactMemory = SizeEstimator.estimate(exact)
 
-    // Benchmark Bloom Filter separately
     val bloomTime = measureTime {
       val detector = new BloomFilter(
         expectedElements,
@@ -147,7 +140,6 @@ object BloomFilterEvaluation {
       }
     }
 
-    // Benchmark Exact Detection separately
     val exactTime = measureTime {
       val detector = new ExactDuplicateDetector()
 
