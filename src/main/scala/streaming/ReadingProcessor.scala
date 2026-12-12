@@ -1,6 +1,8 @@
+
 package streaming
 
 import common.ProjectConfig
+import bloom.BloomStreamingDeduplicator
 import org.apache.spark.sql.{DataFrame, SparkSession}
 import org.apache.spark.sql.functions._
 import org.apache.spark.sql.types._
@@ -64,22 +66,22 @@ object ReadingProcessor {
       .na.drop("any", columns)
       .filter(
         (length(col("reading_id")) > 0) &&
-        (length(col("sensor_id")) > 0) &&
-        col("location").isin(ProjectConfig.Locations: _*) &&
-        col("pm25").between(0.0, Double.MaxValue) &&
-        col("pm10").between(0.0, Double.MaxValue) &&
-        (abs(col("temperature")) <= Double.MaxValue) &&
-        col("humidity").between(0.0, 100.0)
+          (length(col("sensor_id")) > 0) &&
+          col("location").isin(ProjectConfig.Locations: _*) &&
+          col("pm25").between(0.0, Double.MaxValue) &&
+          col("pm10").between(0.0, Double.MaxValue) &&
+          (abs(col("temperature")) <= Double.MaxValue) &&
+          col("humidity").between(0.0, 100.0)
       )
       .select(columns.map(col): _*)
   }
 
   def removeDuplicates(readings: DataFrame): DataFrame = {
     if (readings.isStreaming) {
-      readings
-        .withWatermark("timestamp", AirQualityAnalytics.WatermarkDelay)
-        .dropDuplicatesWithinWatermark("reading_id")
+      // Stateful Bloom Filter with exact duplicate verification
+      BloomStreamingDeduplicator.removeDuplicates(readings)
     } else {
+      // Exact baseline for batch verification
       readings.dropDuplicates("reading_id")
     }
   }

@@ -1,12 +1,19 @@
+
 package common
 
 object ProjectConfig {
 
   val KafkaBootstrapServers = "localhost:9092"
 
-  val KafkaTopic = "air-quality-readings"
+  val KafkaTopic = sys.env.getOrElse(
+    "AIR_QUALITY_INPUT_TOPIC",
+    "air-quality-readings"
+  )
 
-  val CleanKafkaTopic = "air-quality-clean"
+  val CleanKafkaTopic = sys.env.getOrElse(
+    "AIR_QUALITY_CLEAN_TOPIC",
+    "air-quality-clean"
+  )
 
   val MongoUri = "mongodb://localhost:27017"
 
