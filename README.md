@@ -1,11 +1,10 @@
-
 # AirQuality-BigData
 
 ## Real-Time Air Quality Monitoring and Analysis
 
 A Big Data Engineering project for monitoring simulated air quality
-sensor readings using Scala, Apache Kafka, Apache Spark,
-MongoDB, and Bloom Filter.
+sensor readings using Scala, Apache Kafka, Apache Spark, MongoDB,
+and a hybrid Bloom Filter.
 
 **University:** An-Najah National University  
 **Course:** Big Data Engineering  
@@ -14,12 +13,12 @@ MongoDB, and Bloom Filter.
 
 ## Team Members
 
-| Member | Responsibilities |
-|--------|------------------|
-| Zeyad (Leader) | Data Generator, Kafka Producer, GitHub and Integration |
-| Mahmoud | Spark Structured Streaming, Windowing and Alerts |
-| Shaimaa | Bloom Filter and Performance Evaluation |
-| Sondos | MongoDB, Spark SQL and Dashboard |
+| Member | Student ID | Responsibilities |
+|--------|------------|------------------|
+| Zeyad Barahme (Leader) | 12218555 | Data Generator, Kafka Producer, GitHub and Integration |
+| Mahmoud Abd AlQader | 12217694 | Spark Structured Streaming, Windowing and Alerts |
+| Shaimaa Teryaqi | 12324759 | Bloom Filter and Performance Evaluation |
+| Sondos Adawi | 12324130 | MongoDB, Spark SQL and Dashboard |
 
 ## Technologies
 
@@ -32,25 +31,35 @@ MongoDB, and Bloom Filter.
 - MongoDB
 - Git and GitHub
 
-## Planned System Architecture
+## System Architecture
 
 ```text
 Data Generator
-      ↓
+      |
 Kafka Producer
-      ↓
-Apache Kafka
-      ↓
-Spark Structured Streaming + Bloom Filter
-      ↓
-MongoDB
-      ↓
-Spark SQL and Dashboard
+      |
+Kafka (raw input topic)
+      |
+Spark Structured Streaming (parsing and validation)
+      |
+Hybrid Bloom Filter (exact duplicate verification)
+      |
+Kafka (clean topic)
+      |-------------------------------|
+Streaming analytics (console)    MongoDB Streaming
+                                 (readings, alerts, statistics)
+                                      |
+                                 Spark SQL and HTML Dashboard
 ```
+
+Spark calculates five-minute statistics by location and generates
+pollution alerts. The hybrid Bloom Filter checks possible duplicates
+against an exact set of reading IDs. MongoDB stores readings, alerts
+and window statistics using stable document IDs and upserts.
 
 ## Dataset
 
-- 20,000 simulated readings
+- 20,000 simulated readings per producer run
 - 18,000 unique readings
 - 2,000 duplicate readings (10%)
 - 10 sensors
@@ -61,44 +70,49 @@ pm25, pm10, temperature, humidity and a UTC timestamp.
 
 Sample data: `data/sample_readings.jsonl`
 
+The data is simulated; it does not represent measured air quality.
+
 ## Getting Started
 
-Clone the repository:
+Clone the repository and use the `main` branch:
 
 ```bash
 git clone https://github.com/zeyad-barahme/AirQuality-BigData.git
 cd AirQuality-BigData
+git switch main
 ```
 
-Until the producer branch is merged into main, use:
+1. Configure and start Kafka and create the input and clean topics using the [Kafka Setup Guide](docs/kafka-setup.md).
+2. Start the local MongoDB server.
+3. Open the project in IntelliJ IDEA with Java 17, and configure the sbt Shell using the [Streaming Setup Guide](docs/streaming-setup.md).
+4. For a new end-to-end test, use empty input and clean topics, fresh matching checkpoints, and empty project collections in MongoDB. Do not delete existing test data or reuse checkpoints with different topics.
 
-```bash
-git switch producer
+Run the following commands separately in the configured sbt Shell:
+
+```scala
+compile
+runMain producer.KafkaProducerApp
+runMain streaming.StreamingApp once
+runMain streaming.StreamingApp verify
+runMain storage.MongoDBStreamingApp once
+runMain analytics.BatchAnalytics
+runMain dashboard.DashboardApp
 ```
 
-Compile the project:
+The producer generates a new dataset, saves it to
+`data/air_quality_readings.jsonl`, and sends it to Kafka. Each run
+appends messages and replaces the local generated file. Do not run it
+again when checking a restart with no new data.
 
-```bash
-sbt compile
+The HTML dashboard is generated at:
+
+```text
+~/.airquality-bigdata/dashboard/air-quality-dashboard.html
 ```
 
-Generate sensor readings:
-
-```bash
-sbt "runMain producer.DataGenerator"
-```
-
-Configure and start Kafka using the
-[Kafka Setup Guide](docs/kafka-setup.md).
-
-Run the Kafka Producer:
-
-```bash
-sbt "runMain producer.KafkaProducerApp"
-```
-
-The producer generates a new dataset, saves it locally,
-and sends the readings to Kafka. Each run appends new messages.
+The dashboard is a batch snapshot of MongoDB, not an automatically
+refreshing live page. Regenerate it to display new stored data.
+For continuous streaming modes, see the Streaming Setup Guide.
 
 ## Configuration
 
@@ -106,11 +120,18 @@ and sends the readings to Kafka. Each run appends new messages.
 |---------|-------|
 | Kafka Server | localhost:9092 |
 | Input Topic | air-quality-readings |
-| Clean Topic (planned) | air-quality-clean |
+| Clean Topic | air-quality-clean |
 | MongoDB URI | mongodb://localhost:27017 |
 | Database | air_quality |
+| Collections | readings, alerts, window_statistics |
+| Window / watermark | 5 minutes / 10 minutes |
 
-## Initial Test Results
+The input and clean topics can be overridden through
+`AIR_QUALITY_INPUT_TOPIC` and `AIR_QUALITY_CLEAN_TOPIC`.
+Checkpoint directories and the MongoDB database are fixed in the current
+code; keep each test's topics, checkpoints and database consistent.
+
+## Initial Producer Test Results
 
 | Metric | Result |
 |--------|--------|
@@ -121,6 +142,36 @@ and sends the readings to Kafka. Each run appends new messages.
 | SBT execution time | 353 seconds |
 | Approximate overall rate | 56.7 messages/sec |
 
+## Integrated Test Results
+
+The merged project was tested locally on Windows 11 on December 12, 2026
+(commit `dc88d8e`) using isolated Kafka topics.
+
+| Metric | Result |
+|--------|-------:|
+| Input readings | 20,000 |
+| Invalid readings | 0 |
+| Duplicates removed | 2,000 |
+| Unique clean readings | 18,000 |
+| Missing expected readings | 0 |
+| Unexpected or repeated readings | 0 |
+| MongoDB readings | 18,000 |
+| Pollution alerts | 1,789 |
+| Location/window groups | 272 |
+| Spark SQL queries completed | 6 |
+
+The HTML dashboard was generated and checked against the SQL results.
+A normal restart of both streaming applications completed successfully
+without new input, and the Kafka verification results remained unchanged.
+Abrupt-failure recovery and a continuous end-to-end live run were not
+verified in this integrated test.
+
+## Documentation
+
+- [Kafka Setup Guide](docs/kafka-setup.md)
+- [Streaming Setup and Integrated Test Results](docs/streaming-setup.md)
+- [Bloom Filter Evaluation](docs/bloom-filter-results.md)
+
 ## Project Status
 
 - [x] Project setup
@@ -128,12 +179,12 @@ and sends the readings to Kafka. Each run appends new messages.
 - [x] Kafka Setup
 - [x] Kafka Producer
 - [x] Producer and Consumer Testing
-- [ ] Spark Streaming Integration
-- [ ] Bloom Filter Evaluation
-- [ ] MongoDB Integration
-- [ ] Spark SQL and Batch Analysis
-- [ ] Dashboard
-- [ ] End-to-End Testing
+- [x] Spark Streaming Integration
+- [x] Bloom Filter Evaluation and Integration
+- [x] MongoDB Integration
+- [x] Spark SQL and Batch Analysis
+- [x] Dashboard
+- [x] Local End-to-End Testing (once mode)
 
 ## AI Assistance
 
