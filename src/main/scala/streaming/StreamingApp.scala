@@ -11,11 +11,10 @@ object StreamingApp {
     Paths.get(
       System.getProperty("user.home"),
       ".airquality-bigdata",
-      "streaming-v1",
+      "streaming-bloom-v1",
       name
     ).toAbsolutePath.normalize().toUri.toString
   }
-
   private def startCleaning(spark: SparkSession, trigger: Trigger): StreamingQuery = {
     val raw = ReadingProcessor.readFromKafka(spark, ProjectConfig.KafkaTopic)
     val valid = ReadingProcessor.prepareReadings(raw)
