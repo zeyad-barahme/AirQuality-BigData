@@ -15,9 +15,9 @@ import org.apache.kafka.common.serialization.StringSerializer
 
 object KafkaProducerApp {
 
-  def main(args: Array[String]): Unit = {
+  // Create Kafka producer
+  private def createProducer(): KafkaProducer[String, String] = {
 
-    // Kafka producer configuration
     val props = new Properties()
 
     props.put(
@@ -50,70 +50,145 @@ object KafkaProducerApp {
       "air-quality-producer"
     )
 
-    // Generate sensor readings
+    new KafkaProducer[String, String](props)
+  }
+
+  // Send one reading to Kafka
+  private def sendReading(
+                           producer: KafkaProducer[String, String],
+                           reading: common.AirQualityReading
+                         ): Unit = {
+
+    val json = DataGenerator.toJson(reading)
+
+    val record = new ProducerRecord[String, String](
+      ProjectConfig.KafkaTopic,
+      reading.sensor_id,
+      json
+    )
+
+    producer.send(record).get()
+  }
+
+  // ==========================================
+  // Original batch mode
+  // ==========================================
+
+  private def runBatch(
+                        producer: KafkaProducer[String, String]
+                      ): Unit = {
+
     val readings = DataGenerator.generateReadings()
 
-    // Save the same dataset for evaluation
+    // Save original dataset for evaluation
     DataGenerator.saveToFile(readings)
-
-    val producer =
-      new KafkaProducer[String, String](props)
 
     var sentCount = 0
 
     println("================================")
     println("Air Quality Kafka Producer")
+    println("BATCH MODE")
     println("================================")
 
-    println(
-      s"Server: ${ProjectConfig.KafkaBootstrapServers}"
-    )
+    println(s"Server: ${ProjectConfig.KafkaBootstrapServers}")
+    println(s"Topic: ${ProjectConfig.KafkaTopic}")
+    println(s"Total readings: ${readings.size}")
 
-    println(
-      s"Topic: ${ProjectConfig.KafkaTopic}"
-    )
+    readings.foreach { reading =>
 
-    println(
-      s"Total readings: ${readings.size}"
-    )
+      sendReading(producer, reading)
 
-    println("Sending readings...")
+      sentCount += 1
+
+      if (sentCount % 500 == 0) {
+        println(
+          s"Sent: $sentCount / ${readings.size}"
+        )
+      }
+
+      Thread.sleep(10)
+    }
+
+    producer.flush()
+
+    println("All batch readings sent successfully!")
+    println(s"Total sent: $sentCount")
+  }
+
+  // ==========================================
+  // NEW: Continuous live mode
+  // ==========================================
+
+  private def runLive(
+                       producer: KafkaProducer[String, String]
+                     ): Unit = {
+
+    var sentCount = 0L
+
+    println("================================")
+    println("AIR QUALITY KAFKA PRODUCER")
+    println("LIVE MODE")
+    println("================================")
+
+    println(s"Server: ${ProjectConfig.KafkaBootstrapServers}")
+    println(s"Topic: ${ProjectConfig.KafkaTopic}")
+    println("Interval: 1 second")
+    println("Status: RUNNING")
+    println("Press Ctrl+C to stop.")
+    println("================================")
+
+    while (!Thread.currentThread().isInterrupted) {
+
+      val sensorIndex =
+        (sentCount % ProjectConfig.TotalSensors).toInt
+
+      val reading =
+        DataGenerator.generateLiveReading(sensorIndex)
+
+      sendReading(producer, reading)
+
+      sentCount += 1
+
+      if (sentCount % 5 == 0) {
+
+        println(
+          s"Live readings sent: $sentCount | " +
+            s"Sensor: ${reading.sensor_id} | " +
+            s"Location: ${reading.location} | " +
+            s"PM2.5: ${reading.pm25} | " +
+            s"Time: ${reading.timestamp}"
+        )
+      }
+
+      try {
+        Thread.sleep(1000)
+      } catch {
+        case _: InterruptedException =>
+          Thread.currentThread().interrupt()
+      }
+    }
+
+    producer.flush()
+  }
+
+  // ==========================================
+  // Main
+  // ==========================================
+
+  def main(args: Array[String]): Unit = {
+
+    val liveMode =
+      args.headOption.exists(_.equalsIgnoreCase("live"))
+
+    val producer = createProducer()
 
     try {
 
-      readings.foreach { reading =>
-
-        // Convert reading to JSON
-        val json = DataGenerator.toJson(reading)
-
-        // Create Kafka message
-        val record = new ProducerRecord[String, String](
-          ProjectConfig.KafkaTopic,
-          reading.sensor_id,
-          json
-        )
-
-        // Send and wait for acknowledgment
-        producer.send(record).get()
-
-        sentCount += 1
-
-        if (sentCount % 500 == 0) {
-          println(
-            s"Sent: $sentCount / ${readings.size}"
-          )
-        }
-
-        // Simulate controlled data arrival
-        Thread.sleep(10)
+      if (liveMode) {
+        runLive(producer)
+      } else {
+        runBatch(producer)
       }
-
-      producer.flush()
-
-      println("================================")
-      println("All readings sent successfully!")
-      println(s"Total sent: $sentCount")
-      println("================================")
 
     } finally {
 
