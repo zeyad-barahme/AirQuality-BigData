@@ -65,15 +65,13 @@ object MongoDBStorageTest {
 
       println("Test database: " + testDatabase)
 
-      // Test 1: Save readings
-
       MongoDBStorage.saveReadings(
         readings, testDatabase
       )
 
       println("TEST 1: Readings saved.")
 
-      // Test 2: Save pollution alerts
+
 
       val alerts =
         AirQualityAnalytics.pollutionAlerts(readings)
@@ -84,7 +82,7 @@ object MongoDBStorageTest {
 
       println("TEST 2: Alerts saved.")
 
-      // Test 3: Save initial window statistics
+
 
       val initialReadings =
         readings.filter(col("reading_id") === "TEST001")
@@ -104,7 +102,7 @@ object MongoDBStorageTest {
 
       println("TEST 3: Initial statistics saved.")
 
-      // Test 4: Update window statistics
+
 
       val updatedStatistics =
         AirQualityAnalytics.windowStatistics(readings)
@@ -115,7 +113,7 @@ object MongoDBStorageTest {
 
       println("TEST 4: Statistics updated.")
 
-      // Test 5: Save the same records again
+
 
       MongoDBStorage.saveReadings(
         readings, testDatabase
@@ -129,7 +127,7 @@ object MongoDBStorageTest {
         updatedStatistics, testDatabase
       )
 
-      // Retrieve saved data
+
 
       val savedReadings =
         readCollection(ProjectConfig.ReadingsCollection)

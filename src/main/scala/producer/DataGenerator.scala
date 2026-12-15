@@ -20,7 +20,7 @@ object DataGenerator {
     math.round(value * 100.0) / 100.0
   }
 
-  // Generate a sensor ID
+
   private def sensorId(sensorIndex: Int): String = {
     String.format(
       Locale.ROOT,
@@ -29,7 +29,7 @@ object DataGenerator {
     )
   }
 
-  // Generate random pollution measurements
+
   private def generateMeasurements(): (Double, Double, Double, Double) = {
 
     val highPollution = random.nextDouble() < 0.10
@@ -56,9 +56,6 @@ object DataGenerator {
     (pm25, pm10, temperature, humidity)
   }
 
-  // ==========================================
-  // NEW: Generate one real-time sensor reading
-  // ==========================================
 
   def generateLiveReading(
                            sensorIndex: Int
@@ -88,9 +85,7 @@ object DataGenerator {
     )
   }
 
-  // ==========================================
-  // Original batch dataset - unchanged behavior
-  // ==========================================
+
 
   def generateReadings(): Vector[AirQualityReading] = {
 
@@ -139,7 +134,7 @@ object DataGenerator {
     readings.toVector
   }
 
-  // Convert reading to JSON
+
   def toJson(reading: AirQualityReading): String = {
 
     s"""{"reading_id":"${reading.reading_id}","sensor_id":"${reading.sensor_id}","location":"${reading.location}","pm25":${reading.pm25},"pm10":${reading.pm10},"temperature":${reading.temperature},"humidity":${reading.humidity},"timestamp":"${reading.timestamp}"}"""

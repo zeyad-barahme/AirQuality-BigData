@@ -15,7 +15,7 @@ import org.apache.kafka.common.serialization.StringSerializer
 
 object KafkaProducerApp {
 
-  // Create Kafka producer
+
   private def createProducer(): KafkaProducer[String, String] = {
 
     val props = new Properties()
@@ -53,7 +53,7 @@ object KafkaProducerApp {
     new KafkaProducer[String, String](props)
   }
 
-  // Send one reading to Kafka
+
   private def sendReading(
                            producer: KafkaProducer[String, String],
                            reading: common.AirQualityReading
@@ -70,9 +70,6 @@ object KafkaProducerApp {
     producer.send(record).get()
   }
 
-  // ==========================================
-  // Original batch mode
-  // ==========================================
 
   private def runBatch(
                         producer: KafkaProducer[String, String]
@@ -115,9 +112,6 @@ object KafkaProducerApp {
     println(s"Total sent: $sentCount")
   }
 
-  // ==========================================
-  // NEW: Continuous live mode
-  // ==========================================
 
   private def runLive(
                        producer: KafkaProducer[String, String]
@@ -171,9 +165,6 @@ object KafkaProducerApp {
     producer.flush()
   }
 
-  // ==========================================
-  // Main
-  // ==========================================
 
   def main(args: Array[String]): Unit = {
 

@@ -22,9 +22,7 @@ object DashboardApp {
 
   private val DefaultPort = 8080
 
-  // ---------------------------------------------
-  // MongoDB
-  // ---------------------------------------------
+
 
   private def readCollection(
                               spark: SparkSession,
@@ -44,9 +42,7 @@ object DashboardApp {
       .load()
   }
 
-  // ---------------------------------------------
-  // Safe data conversion
-  // ---------------------------------------------
+
 
   private def valueAsString(row: Row, index: Int): String = {
 
@@ -145,8 +141,7 @@ object DashboardApp {
     }
   }
 
-  // Keep three decimal places for alert percentages so small live changes
-  // remain visible in the dashboard without changing other metric formats.
+
   private def jsonPercentage(value: Double): String = {
 
     if (!java.lang.Double.isFinite(value)) {
@@ -160,9 +155,6 @@ object DashboardApp {
     }
   }
 
-  // ---------------------------------------------
-  // Build cached dashboard snapshots from MongoDB
-  // ---------------------------------------------
 
   private def dashboardData(
                              spark: SparkSession,
@@ -195,7 +187,7 @@ object DashboardApp {
       alerts.createOrReplaceTempView("alerts")
       statistics.createOrReplaceTempView("window_statistics")
 
-      // General indicators
+
 
       val overview = session.sql("""
         SELECT
@@ -214,7 +206,7 @@ object DashboardApp {
       val averagePM25 = valueAsDouble(overview, 3)
       val averagePM10 = valueAsDouble(overview, 4)
 
-      // Pollution alerts
+
 
       val totalAlerts = session.sql("""
         SELECT COUNT(DISTINCT r.reading_id)
@@ -230,7 +222,7 @@ object DashboardApp {
           0.0
         }
 
-      // Locations
+
 
       val locationRows = session.sql("""
         SELECT
@@ -261,9 +253,6 @@ object DashboardApp {
 
       }.mkString("[", ",", "]")
 
-      // Prepare one shared trend DataFrame.
-      // The "All" chart and each city chart are computed in this refresh,
-      // not when a browser requests /api/data.
 
       val trendBase = readings
         .select(
@@ -282,8 +271,7 @@ object DashboardApp {
         .reverse
         .toSeq
 
-      // Keep the latest 40 readings for every location in a single
-      // Spark window operation.
+
       val locationTrendRows: Map[String, Seq[Row]] =
         trendBase
           .withColumn(
@@ -305,7 +293,7 @@ object DashboardApp {
                 .toSeq
           }
 
-      // Alert types
+
 
       val alertRows = session.sql("""
         SELECT
@@ -327,7 +315,7 @@ object DashboardApp {
 
       }.mkString("[", ",", "]")
 
-      // Latest window statistics
+
 
       val windowRows = session.sql("""
         SELECT
@@ -355,8 +343,7 @@ object DashboardApp {
 
       }.mkString("[", ",", "]")
 
-      // Create the same API response shape for "All" and each city.
-      // HTTP requests will only read these prepared strings from memory.
+
 
       val generatedAt = Instant.now().toString
 
@@ -852,10 +839,6 @@ function escapeHtml(value) {
   );
 }
 
-// ----------------------------------
-// Location selector
-// ----------------------------------
-
 function updateLocations(locations) {
 
   const select = $("locationSelect");
@@ -880,9 +863,7 @@ function updateLocations(locations) {
   select.value = selectedLocation;
 }
 
-// ----------------------------------
-// Draw live SVG chart
-// ----------------------------------
+
 
 function drawChart(points) {
 
@@ -1035,7 +1016,7 @@ function drawChart(points) {
 
   `;
 
-  // Attach tooltip events after the SVG markers are created.
+
   svg.querySelectorAll(".chart-point").forEach(marker => {
 
     const show = event => {
@@ -1067,9 +1048,6 @@ function drawChart(points) {
   });
 }
 
-// ----------------------------------
-// Interactive chart tooltip
-// ----------------------------------
 
 function showChartTooltip(point, series, event, marker) {
 
@@ -1147,9 +1125,7 @@ function hideChartTooltip() {
   }
 }
 
-// ----------------------------------
-// Update tables
-// ----------------------------------
+
 
 function updateTables(data) {
 
@@ -1191,9 +1167,6 @@ function updateTables(data) {
     `).join("");
 }
 
-// ----------------------------------
-// Refresh dashboard
-// ----------------------------------
 
 async function refreshDashboard() {
 
@@ -1276,9 +1249,6 @@ async function refreshDashboard() {
   }
 }
 
-// ----------------------------------
-// Events
-// ----------------------------------
 
 $("locationSelect").addEventListener(
   "change",
@@ -1302,9 +1272,6 @@ setInterval(refreshDashboard, 5000);
 </html>
 """
 
-  // ---------------------------------------------
-  // HTTP helpers
-  // ---------------------------------------------
 
   private def sendResponse(
                             exchange: HttpExchange,
@@ -1353,10 +1320,6 @@ setInterval(refreshDashboard, 5000);
       }
   }
 
-  // ---------------------------------------------
-  // Main
-  // ---------------------------------------------
-
   def main(args: Array[String]): Unit = {
 
     val database =
@@ -1376,8 +1339,6 @@ setInterval(refreshDashboard, 5000);
 
     spark.sparkContext.setLogLevel("WARN")
 
-    // The cache contains one prepared JSON response for "All" and
-    // one for every available location. HTTP requests never run Spark.
     val dashboardSnapshots =
       new AtomicReference[Map[String, String]](Map.empty[String, String])
 
@@ -1555,8 +1516,6 @@ setInterval(refreshDashboard, 5000);
       TimeUnit.SECONDS
     )
 
-    // HTTP requests only read the in-memory snapshot, so several browser
-    // requests can be served concurrently without running Spark jobs.
     server.setExecutor(httpExecutor)
 
     Runtime.getRuntime.addShutdownHook(

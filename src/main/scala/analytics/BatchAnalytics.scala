@@ -41,7 +41,7 @@ object BatchAnalytics {
 
       println(s"Database: $database")
 
-      // Read MongoDB collections
+
 
       val readings = readCollection(
         spark,
@@ -61,13 +61,12 @@ object BatchAnalytics {
         ProjectConfig.StatisticsCollection
       )
 
-      // Create temporary SQL views
 
       readings.createOrReplaceTempView("readings")
       alerts.createOrReplaceTempView("alerts")
       statistics.createOrReplaceTempView("window_statistics")
 
-      // Query 1: General overview
+
 
       println("\nQUERY 1: General Overview")
 
@@ -81,7 +80,7 @@ object BatchAnalytics {
         FROM readings
       """).show(false)
 
-      // Query 2: Pollution by location
+
 
       println("\nQUERY 2: Pollution by Location")
 
@@ -98,7 +97,6 @@ object BatchAnalytics {
         ORDER BY avg_pm25 DESC
       """).show(false)
 
-      // Query 3: Sensors by location
 
       println("\nQUERY 3: Sensors by Location")
 
@@ -114,7 +112,6 @@ object BatchAnalytics {
         ORDER BY reading_count DESC
       """).show(false)
 
-      // Query 4: Pollution alerts
 
       println("\nQUERY 4: Pollution Alerts")
 
@@ -128,7 +125,6 @@ object BatchAnalytics {
         ORDER BY alert_count DESC
       """).show(false)
 
-      // Query 5: Window statistics
 
       println("\nQUERY 5: Window Statistics")
 
@@ -146,7 +142,7 @@ object BatchAnalytics {
         ORDER BY window_start, location
       """).show(20, false)
 
-      // Query 6: Alert percentage by location
+
 
       println("\nQUERY 6: Alert Percentage by Location")
 
